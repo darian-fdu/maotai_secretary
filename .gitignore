@@ -1,0 +1,29 @@
+# ===== secrets =====
+.env
+.env.*
+!.env.example
+*.key
+
+# ===== 财报 PDF 与大体量中间数据：不进仓库（用 scripts/download_reports.py 重新下载）=====
+data/reports/*.pdf
+data/reports/*.part
+data/raw_text/
+data/chunks/
+data/cache/
+data/dataset/*.jsonl.gz
+*.safetensors
+*.bin
+*.gguf
+
+# ===== python =====
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# ===== OS / editor =====
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

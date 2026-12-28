@@ -1,0 +1,10 @@
+# 本地（数据下载 / 切块 / 造问答 / 评测）依赖
+# 安装：pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
+pymupdf>=1.24
+pandas>=2.0
+requests>=2.31
+python-dotenv>=1.0
+tqdm>=4.66
+
+# 说明：LoRA 微调在 Colab 免费 T4 上跑，依赖（unsloth / trl / peft / bitsandbytes 等）
+# 写在 notebooks/ 的 notebook 里单独安装，不装在本机。
