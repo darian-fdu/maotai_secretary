@@ -8,7 +8,7 @@
 
 - [x] **Step 0 立项**：目录、`git`、`.gitignore`（`.env` 与 PDF 不入库）
 - [x] **Step 1 选公司、下财报**：贵州茅台 600519，6 份定期报告（5 份训练 + 1 份整份留出）
-- [ ] **Step 2 提取 + 切块**（800 字/块、重合 120 字，带公司/报告/章节/页码；表格按行列还原）
+- [x] **Step 2 提取 + 切块**：2267 块（正文 454 / 表格 1813）；800 字/块、重合 120 字；表格按行还原，报表带「合并/母公司口径」；抽检见 [`docs/step2_抽检记录.md`](docs/step2_抽检记录.md)
 - [ ] **Step 3 造问答 + 质检 + 人工抽检**（提问/作答/质检三个提示词 → 冻结评测集）
 - [ ] **Step 4 LoRA 微调**（Colab 免费 T4，Qwen3.5-2B 4bit + LoRA）
 - [ ] **Step 5 四格对照 + 「知识库 + 同一个小模型」对照**
@@ -36,10 +36,33 @@ python scripts/download_reports.py --list   # 只列出 cninfo 上的候选公�
 - 留出规则：**整份 2026 年半年度报告不进训练**，用来出「没训练过的事实 × 原问法/换问法」两格题。
 - 完整元数据（公告 id、URL、sha256）见 [`data/reports/manifest.csv`](data/reports/manifest.csv)。
 
+## 提取 + 切块（Step 2）
+
+```bash
+python scripts/extract_chunks.py                 # 抽取 + 切块全部 6 份（有缓存，~1 秒）
+python scripts/extract_chunks.py --force         # 忽略缓存重新抽取（~55 秒）
+python scripts/extract_chunks.py --report 600519_2025_annual.pdf   # 只跑一份
+```
+
+产出（均在 `.gitignore` 里，可随时重跑脚本重建）：
+
+- `data/raw_text/{stem}.jsonl`：逐页原始文本（每页一行 JSON）
+- `data/chunks/chunks.jsonl`：2267 块（训练 1927 / 留出 340；正文 454 / 表格 1813）
+- `data/chunks/stats.md` / `stats.json`：各报告块数、章节分布、8 张财务报表的页码与块数
+- `docs/step2_抽检记录.md`：抽 10 块 + 全量自动校验的核对记录
+
+**切块规则**
+
+- 正文块：800 字/块、重合 120 字；同一节内可跨页（不跨节）；正文内嵌 `〔第X页〕` 标记，元数据 `page`–`page_end` 给出页码范围。
+- 表格块：`find_tables()` 按行列还原成「一行一条记录」（` | ` 分隔），每块开头重复 表头；跨页续表沿用表名并标 `（…，续）`。
+- 每块元数据：`chunk_id`（`报告#块号`）、`company`、`report_title`、`split`（train/holdout）、`section`、`page`/`page_end`、`kind`（text/table）、`n_chars`；表格块另有 `table_id`、`table_title`、`caliber`（合并/母公司）、`unit`、`continued`、`table_part`。
+- 财务报表（合并/母公司资产负债表、利润表、现金流量表、所有者权益变动表）把 **表名 + 口径 + 单位** 写进块头，避免「合并/母公司口径混用」的坑（课件 p29 伊利现金流）。
+
 ## 目录结构
 
 ```
 scripts/download_reports.py   从巨潮下载 6 份报告 + 写 manifest（无需登录/密钥）
+scripts/extract_chunks.py     PyMuPDF 抽取 + 表格按行还原 + 切块（Step 2）
 data/reports/manifest.csv     报告清单（PDF 本身在 .gitignore 里）
 data/reports/*.pdf            下载的财报（不进仓库）
 data/raw_text/                逐页抽取的文本（不进仓库）
