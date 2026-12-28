@@ -12,7 +12,7 @@
 - [x] **Step 3 造问答 + 质检 + 人工抽检**：164 块 → 492 问 → 质检留 395 → 人工抽检删 16 → **训练 350 / 留出 29**；四格评测集已冻结（25 / 25 / 27 / 27），见 [`docs/step3_抽检记录.md`](docs/step3_抽检记录.md)
 - [x] **Step 4 LoRA 微调**：Colab T4，unsloth Qwen3.5-2B（4bit）+ LoRA（r=16、α=16、3 轮、lr=2e-4）→ 132 步、307 秒、loss 1.3272 → 0.6734；输出在 `eval/colab_outputs/`
 - [x] **Step 5 四格对照 + 「知识库 + 同一个小模型」对照**：结论对 训练前 18.3% → 训练后 30.8% → 知识库 70.2%；引文对 0% / 0% / 14.4%；带引用 81.7% / 94.2% / 100%。见 [`docs/step5_结果与分析.md`](docs/step5_结果与分析.md)
-- [ ] **Step 6 一页结论 PDF + 截图 + 提交**
+- [x] **Step 6 一页结论 PDF + 对照表图 + 三行提交文本**：`deliverables/` 下 `一页结论.pdf`（A4 一页）、`四格对照表.png`、`fig_四格对照_结论对.png`、`提交三行.txt`
 
 ## 数据：贵州茅台 6 份定期报告
 
@@ -110,6 +110,17 @@ python scripts/build_rag_prompts.py         # BM25 检索 top-5 片段 → eval/
 
 （引文对：0% / 0% / 14.4%；带引用：81.7% / 94.2% / 100%。「没训练过」的 54 题里 17 题是通用会计政策题、基座本来就会；真正 2026 新事实 37 题：0% → 13.5% → 75.7%。）
 
+## 交付物（`deliverables/`）
+
+| 文件 | 内容 |
+|---|---|
+| `一页结论.pdf` | A4 一页：一句话结论、做法、四格对照表、三条发现、结论 |
+| `四格对照表.png` | 结论对 / 引文对 / 带引用 三张表（4 格 × 训练前/训练后/知识库） |
+| `fig_四格对照_结论对.png` | 分组条形图（结论对率，4 格 × 三列） |
+| `提交三行.txt` | 三行提交文本 |
+
+重生成：`python scripts/make_deliverables.py`（matplotlib 图/表 → python-docx 排版 → Word COM 导出 PDF）
+
 ## 目录结构
 
 ```
@@ -120,6 +131,7 @@ scripts/generate_qa.py        Step 3 造问答：选块/提问/作答/质检/过
 scripts/freeze_eval.py        冻结四格评测集
 scripts/judge_eval.py         Step 5 判分：DeepSeek 评分员（结论对/引文对/带引用）
 scripts/build_rag_prompts.py  Step 5 知识库对照：BM25 检索 top-5 片段 → rag_prompts.jsonl
+scripts/make_deliverables.py  Step 6 交付物：对照图/表 PNG、一页结论 PDF、提交三行
 data/reports/manifest.csv     报告清单（PDF 本身在 .gitignore 里）
 data/reports/*.pdf            下载的财报（不进仓库）
 data/raw_text/                逐页抽取的文本（不进仓库）
