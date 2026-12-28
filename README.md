@@ -9,7 +9,7 @@
 - [x] **Step 0 立项**：目录、`git`、`.gitignore`（`.env` 与 PDF 不入库）
 - [x] **Step 1 选公司、下财报**：贵州茅台 600519，6 份定期报告（5 份训练 + 1 份整份留出）
 - [x] **Step 2 提取 + 切块**：2267 块（正文 454 / 表格 1813）；800 字/块、重合 120 字；表格按行还原，报表带「合并/母公司口径」；抽检见 [`docs/step2_抽检记录.md`](docs/step2_抽检记录.md)
-- [ ] **Step 3 造问答 + 质检 + 人工抽检**（提问/作答/质检三个提示词 → 冻结评测集）
+- [x] **Step 3 造问答 + 质检 + 人工抽检**：164 块 → 492 问 → 质检留 395 → 人工抽检删 16 → **训练 350 / 留出 29**；四格评测集已冻结（25 / 25 / 27 / 27），见 [`docs/step3_抽检记录.md`](docs/step3_抽检记录.md)
 - [ ] **Step 4 LoRA 微调**（Colab 免费 T4，Qwen3.5-2B 4bit + LoRA）
 - [ ] **Step 5 四格对照 + 「知识库 + 同一个小模型」对照**
 - [ ] **Step 6 一页结论 PDF + 截图 + 提交**
@@ -58,11 +58,36 @@ python scripts/extract_chunks.py --report 600519_2025_annual.pdf   # 只跑一�
 - 每块元数据：`chunk_id`（`报告#块号`）、`company`、`report_title`、`split`（train/holdout）、`section`、`page`/`page_end`、`kind`（text/table）、`n_chars`；表格块另有 `table_id`、`table_title`、`caliber`（合并/母公司）、`unit`、`continued`、`table_part`。
 - 财务报表（合并/母公司资产负债表、利润表、现金流量表、所有者权益变动表）把 **表名 + 口径 + 单位** 写进块头，避免「合并/母公司口径混用」的坑（课件 p29 伊利现金流）。
 
+## 造问答 + 冻结评测（Step 3）
+
+```bash
+python scripts/generate_qa.py all        # select → questions → answers → qc → filter → audit
+python scripts/generate_qa.py questions  # 单步可重跑（LLM 结果有磁盘缓存 data/cache/llm/，不重复花钱）
+python scripts/generate_qa.py audit      # 只重跑人工抽检删除（读 data/dataset/manual_drops.json）
+python scripts/freeze_eval.py            # 冻结四格评测集（先冻结，再训练）
+```
+
+- 同一 DeepSeek（`deepseek-flash`）三个提示词分工：**提问**（投资者视角，每块 3 问，至少 1 个数字题）→ **作答**（董秘口径：结论 → 「」引原文 → 《报告名》第X页）→ **质检**（有据 0/1/2、自然 0/1、answerable、quote_ok、page_ok）。
+- 只从 train split 的块造训练问答；2026 半年报（holdout）单独造「没训练过」的题。
+- 结果：选块 164 → 提问 492 → 作答 492（答不了 86）→ 质检过滤留 395 → 人工抽检删 16 → **训练 350 条**（`data/dataset/train_qa.jsonl`）/ **留出 29 条**（`holdout_qa.jsonl`）。
+- 人工抽检见 [`docs/step3_抽检记录.md`](docs/step3_抽检记录.md)（全量数值复核、答非所问扫描、随机抽 50 条逐条核对：0 条编造，删 1 条数值错误 + 15 条答非所问）。
+- **冻结评测集** `data/dataset/eval_frozen.json`（seed 20261228，先冻结再训练）：
+
+| 格 | cell | 条数 |
+|---|---|---:|
+| 训练过的事实 × 原问法 | `train_original` | 25 |
+| 训练过的事实 × 换问法 | `train_paraphrase` | 25 |
+| 没训练过的事实 × 原问法 | `holdout_original` | 27 |
+| 没训练过的事实 × 换问法 | `holdout_paraphrase` | 27 |
+
 ## 目录结构
 
 ```
 scripts/download_reports.py   从巨潮下载 6 份报告 + 写 manifest（无需登录/密钥）
 scripts/extract_chunks.py     PyMuPDF 抽取 + 表格按行还原 + 切块（Step 2）
+scripts/llm_client.py         DeepSeek 客户端（requests 直连 + 磁盘缓存）
+scripts/generate_qa.py        Step 3 造问答：选块/提问/作答/质检/过滤/人工抽检
+scripts/freeze_eval.py        冻结四格评测集
 data/reports/manifest.csv     报告清单（PDF 本身在 .gitignore 里）
 data/reports/*.pdf            下载的财报（不进仓库）
 data/raw_text/                逐页抽取的文本（不进仓库）

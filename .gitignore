@@ -11,6 +11,15 @@ data/raw_text/
 data/chunks/
 data/cache/
 data/dataset/*.jsonl.gz
+# Step 3 造问答中间产物（可由脚本重跑；最终 train_qa / holdout_qa / eval_frozen 入库）
+data/dataset/selected_chunks.jsonl
+data/dataset/questions_raw.jsonl
+data/dataset/answers_raw.jsonl
+data/dataset/qa_scored.jsonl
+data/dataset/qa_dropped.jsonl
+data/dataset/train_qa_raw.jsonl
+data/dataset/holdout_qa_raw.jsonl
+data/dataset/manual_drops_applied.jsonl
 *.safetensors
 *.bin
 *.gguf
