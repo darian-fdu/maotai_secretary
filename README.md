@@ -10,8 +10,8 @@
 - [x] **Step 1 选公司、下财报**：贵州茅台 600519，6 份定期报告（5 份训练 + 1 份整份留出）
 - [x] **Step 2 提取 + 切块**：2267 块（正文 454 / 表格 1813）；800 字/块、重合 120 字；表格按行还原，报表带「合并/母公司口径」；抽检见 [`docs/step2_抽检记录.md`](docs/step2_抽检记录.md)
 - [x] **Step 3 造问答 + 质检 + 人工抽检**：164 块 → 492 问 → 质检留 395 → 人工抽检删 16 → **训练 350 / 留出 29**；四格评测集已冻结（25 / 25 / 27 / 27），见 [`docs/step3_抽检记录.md`](docs/step3_抽检记录.md)
-- [ ] **Step 4 LoRA 微调**（Colab 免费 T4，Qwen3.5-2B 4bit + LoRA）
-- [ ] **Step 5 四格对照 + 「知识库 + 同一个小模型」对照**
+- [x] **Step 4 LoRA 微调**：Colab T4，unsloth Qwen3.5-2B（4bit）+ LoRA（r=16、α=16、3 轮、lr=2e-4）→ 132 步、307 秒、loss 1.3272 → 0.6734；输出在 `eval/colab_outputs/`
+- [x] **Step 5 四格对照 + 「知识库 + 同一个小模型」对照**：结论对 训练前 18.3% → 训练后 30.8% → 知识库 70.2%；引文对 0% / 0% / 14.4%；带引用 81.7% / 94.2% / 100%。见 [`docs/step5_结果与分析.md`](docs/step5_结果与分析.md)
 - [ ] **Step 6 一页结论 PDF + 截图 + 提交**
 
 ## 数据：贵州茅台 6 份定期报告
@@ -80,6 +80,36 @@ python scripts/freeze_eval.py            # 冻结四格评测集（先冻结，�
 | 没训练过的事实 × 原问法 | `holdout_original` | 27 |
 | 没训练过的事实 × 换问法 | `holdout_paraphrase` | 27 |
 
+## LoRA 微调（Step 4）
+
+- Colab 免费 T4 用的训练 notebook：[`notebooks/maotai_secretary_lora_colab.ipynb`](notebooks/maotai_secretary_lora_colab.ipynb)（说明见 [`notebooks/README.md`](notebooks/README.md)）
+- 需要上传的两个文件都在 `data/dataset/`：`train_qa.jsonl`（350 条，训练）和 `eval_frozen.json`（104 条，训练前/后各跑一遍）；**绝不能拿 holdout_qa 训练**
+- 课件的基线配置：unsloth → Qwen3.5-2B（4bit）→ LoRA（r=16、α=16、全部线性层）→ 3 轮、lr=2e-4、bs 2 × acum 4 → 存 adapter
+- 跑完下载 5 个文件放回 `eval/colab_outputs/`：`eval_pre.jsonl`、`eval_post.jsonl`、`loss_history.json`、`loss_curve.png`、`maotai_lora_adapter.zip`（adapter zip 43 MB 只在本地，不入库）
+- 实跑结果：132 步、307 秒、loss 1.3272 → 0.6734；LoRA 可训参数 10,911,744（0.49%）
+
+## 判分与四格对照（Step 5）
+
+```bash
+python scripts/judge_eval.py pre post rag   # DeepSeek 当第三方评分员：结论对 / 引文对 / 带引用
+python scripts/build_rag_prompts.py         # BM25 检索 top-5 片段 → eval/rag_prompts.jsonl（知识库对照用）
+```
+
+- **训练前** `eval_pre.jsonl`：Qwen3.5-2B 基座直接答 104 题（Colab 训练 notebook 第 5 节）
+- **训练后** `eval_post.jsonl`：LoRA 微调后同一套 104 题
+- **知识库** `eval_rag.jsonl`：BM25（jieba + 年份/报告期/数字轻加权）从 2267 块里取 top-5 原文片段，喂给**同一个未微调 Qwen3.5-2B** 作答（[`notebooks/maotai_rag_baseline_colab.ipynb`](notebooks/maotai_rag_baseline_colab.ipynb)；top-5 命中 gold 块 79/104）
+- 判分：`eval/judge_{pre,post,rag}.jsonl`、`eval/step5_summary.json`、`eval/step5_table.md`；分析见 [`docs/step5_结果与分析.md`](docs/step5_结果与分析.md)
+
+| 结论对 | 训练前 | 训练后 | 知识库 + 同一个小模型 |
+|---|---:|---:|---:|
+| 训练过 × 原问法 | 4.0% | 20.0% | 64.0% |
+| 训练过 × 换问法 | 4.0% | 24.0% | 52.0% |
+| 没训练过 × 原问法 | 37.0% | 40.7% | 81.5% |
+| 没训练过 × 换问法 | 25.9% | 37.0% | 81.5% |
+| **合计** | **18.3%** | **30.8%** | **70.2%** |
+
+（引文对：0% / 0% / 14.4%；带引用：81.7% / 94.2% / 100%。「没训练过」的 54 题里 17 题是通用会计政策题、基座本来就会；真正 2026 新事实 37 题：0% → 13.5% → 75.7%。）
+
 ## 目录结构
 
 ```
@@ -88,13 +118,15 @@ scripts/extract_chunks.py     PyMuPDF 抽取 + 表格按行还原 + 切块（Ste
 scripts/llm_client.py         DeepSeek 客户端（requests 直连 + 磁盘缓存）
 scripts/generate_qa.py        Step 3 造问答：选块/提问/作答/质检/过滤/人工抽检
 scripts/freeze_eval.py        冻结四格评测集
+scripts/judge_eval.py         Step 5 判分：DeepSeek 评分员（结论对/引文对/带引用）
+scripts/build_rag_prompts.py  Step 5 知识库对照：BM25 检索 top-5 片段 → rag_prompts.jsonl
 data/reports/manifest.csv     报告清单（PDF 本身在 .gitignore 里）
 data/reports/*.pdf            下载的财报（不进仓库）
 data/raw_text/                逐页抽取的文本（不进仓库）
 data/chunks/                  切块结果（不进仓库）
 data/dataset/                 训练/测试问答 JSONL
-eval/                         评测脚本与对照表结果
-notebooks/                    Colab 训练笔记本（Qwen3.5-2B QLoRA）
+eval/                         评测脚本与对照表结果（colab_outputs/ 是 Colab 下载回来的原始输出）
+notebooks/                    Colab 笔记本（LoRA 训练 + 知识库对照 RAG 基线）
 deliverables/                 一页结论 PDF、对照表截图
 docs/                         路线图与抽检记录
 ```

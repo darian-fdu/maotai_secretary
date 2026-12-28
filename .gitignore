@@ -20,6 +20,9 @@ data/dataset/qa_dropped.jsonl
 data/dataset/train_qa_raw.jsonl
 data/dataset/holdout_qa_raw.jsonl
 data/dataset/manual_drops_applied.jsonl
+
+# LoRA adapter（43MB 二进制，本地保留，不入库）
+eval/colab_outputs/maotai_lora_adapter.zip
 *.safetensors
 *.bin
 *.gguf
