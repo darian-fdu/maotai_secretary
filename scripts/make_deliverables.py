@@ -270,8 +270,10 @@ def make_pdf(summary: dict, table_png: Path) -> Path:
          "详细：docs/step2_抽检记录.md、step3_抽检记录.md、step5_结果与分析.md；eval/step5_summary.json",
          size=7.5, color="6B6A66", space_before=4)
 
-    tmp_docx = Path(r"C:\Users\ICEGRAPES\maotai_conclusion_tmp.docx")
-    tmp_pdf = Path(r"C:\Users\ICEGRAPES\maotai_conclusion_tmp.pdf")
+    import tempfile
+    tmp_dir = Path(tempfile.gettempdir())          # 短 ASCII 路径（Word COM 对长中文路径不稳定）
+    tmp_docx = tmp_dir / "maotai_conclusion_tmp.docx"
+    tmp_pdf = tmp_dir / "maotai_conclusion_tmp.pdf"
     doc.save(str(tmp_docx))
 
     import win32com.client
