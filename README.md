@@ -121,6 +121,20 @@ python scripts/build_rag_prompts.py         # BM25 检索 top-5 片段 → eval/
 
 重生成：`python scripts/make_deliverables.py`（matplotlib 图/表 → python-docx 排版 → Word COM 导出 PDF）
 
+## 课程复核补充（2026-12-29）
+
+按课程复核意见补上：**从财报生成问答的步骤（脚本 + 提示词）**、**可逐条复核的抽检记录**、**微调后 vs 同一小模型 + 检索 的实际回答**。
+
+| 文件 | 内容 |
+|---|---|
+| `deliverables/补充_问答生成与抽检记录.pdf` | 4 页：① 生成步骤（10 步表 + 三个提示词原文）；② 逐条抽检规则 + 随机 50 条抽检样例表（4 剔除 + 11 通过）；③ 5 个实际回答对照（微调后 vs 同一 Qwen3.5-2B + 检索，原样回答节选） |
+| `deliverables/抽检记录_492条.csv` / `抽检记录.xlsx` | 492 条生成问答逐条：原报告、页码、章节、类型、来源块 chunk_id、问题、回答、引文、引文页码、引文覆盖率、质检五项（有据/自然/可答/引文对/页码对）、质检说明、**最终结论（保留/剔除）与理由**、是否随机50抽检、是否进冻结评测；xlsx 另分 sheet |
+| `deliverables/抽检样例_50条.csv` | 随机抽 50 条人工抽检样例（46 通过 / 4 剔除） |
+| `notebooks/step3_qa_generation.ipynb` | 「从财报生成问答」可读版：三个提示词原文 + DeepSeek 调用代码 + 一条真实例子（S001-Q1 保留 / S137-Q2 剔除） |
+
+- 生成脚本：`scripts/generate_qa.py`（`select / questions / answers / qc / filter / audit`）、`scripts/llm_client.py`、`scripts/freeze_eval.py`
+- 复现：`python scripts/generate_qa.py all`；重生成补充材料：`python scripts/make_supplement.py`
+
 ## 目录结构
 
 ```
@@ -132,6 +146,7 @@ scripts/freeze_eval.py        冻结四格评测集
 scripts/judge_eval.py         Step 5 判分：DeepSeek 评分员（结论对/引文对/带引用）
 scripts/build_rag_prompts.py  Step 5 知识库对照：BM25 检索 top-5 片段 → rag_prompts.jsonl
 scripts/make_deliverables.py  Step 6 交付物：对照图/表 PNG、一页结论 PDF、提交三行
+scripts/make_supplement.py    复核补充：抽检记录 CSV/XLSX、抽检样例 50 条、补充 PDF
 data/reports/manifest.csv     报告清单（PDF 本身在 .gitignore 里）
 data/reports/*.pdf            下载的财报（不进仓库）
 data/raw_text/                逐页抽取的文本（不进仓库）
